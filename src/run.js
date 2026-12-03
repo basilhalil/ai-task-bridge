@@ -104,13 +104,13 @@ function approvalCount(text) {
   return checkpoint(text).split(/\r?\n/).filter(line => line.trim().replace(/^- /, '') === criticalApproval).length;
 }
 
-function printPreview(root, id, decision, settings, token) {
+function printPreview(id, decision, settings, token) {
   const steps = [decision.step];
   if (decision.step !== 'REVIEW') steps.push('REVIEW');
   if (settings.maxFixRounds > 0 && decision.step !== 'FIX') steps.push('FIX');
   for (const [index, step] of steps.entries()) {
     const agent = step === 'REVIEW' ? settings.reviewer : settings.implementer;
-    const executable = findAgent(agent, root);
+    const executable = findAgent(agent);
     const stem = fileStem(id, token, step, agent, index + 1);
     const command = agentCommand(agent, step, id, stem + '.last.md');
     const launch = executable ? invocation(executable, command.args) : { executable: agent, args: command.args };
@@ -133,7 +133,7 @@ export async function runTask(root, id, flags) {
   }
   const token = new Date().toISOString().replace(/[:.]/g, '-') + '-' + randomUUID().slice(0, 8);
   if (flags['dry-run']) {
-    if (decision.step) printPreview(root, id, decision, settings, token);
+    if (decision.step) printPreview(id, decision, settings, token);
     else console.log('Task is ' + state.task.status + '. No agent would run.');
     return decision.code ?? 0;
   }
@@ -171,7 +171,7 @@ export async function runTask(root, id, flags) {
       }
       const { step, expected } = decision;
       const agent = step === 'REVIEW' ? settings.reviewer : settings.implementer;
-      const executable = findAgent(agent, root);
+      const executable = findAgent(agent);
       if (!executable) {
         reason = agent + ' is not on PATH';
         code = steps ? 4 : 1;

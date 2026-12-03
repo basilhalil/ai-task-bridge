@@ -28,12 +28,13 @@ export function autoConfig(config = {}, flags = {}) {
   return settings;
 }
 
-export function findAgent(name, root) {
+export function findAgent(name) {
   const extensions = windows ? ['.exe', '.cmd', '.bat'] : [''];
   for (const entry of (process.env.PATH ?? '').split(path.delimiter)) {
-    if (!entry) continue;
+    const directory = entry.replace(/^"|"$/g, '');
+    if (!path.isAbsolute(directory)) continue;
     for (const extension of extensions) {
-      const candidate = path.resolve(root, entry.replace(/^"|"$/g, ''), name + extension);
+      const candidate = path.resolve(directory, name + extension);
       try {
         if (!fs.statSync(candidate).isFile()) continue;
         fs.accessSync(candidate, windows ? fs.constants.F_OK : fs.constants.X_OK);

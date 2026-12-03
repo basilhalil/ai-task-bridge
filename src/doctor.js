@@ -69,7 +69,7 @@ export function diagnose(root, budget) {
       if (config.auto !== undefined) {
         const { implementer, reviewer } = autoConfig(config.auto);
         for (const name of [implementer, reviewer]) {
-          if (!findAgent(name, root)) warnings.push('Auto-run agent ' + name + ' is not on PATH');
+          if (!findAgent(name)) warnings.push('Auto-run agent ' + name + ' is not on PATH');
         }
       }
     } catch {

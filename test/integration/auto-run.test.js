@@ -30,12 +30,12 @@ if (action.sleep) setTimeout(() => {}, action.sleep);
 else process.exitCode = action.code || 0;
 `;
 
-function fixture(t, actions, { status = 'READY', route = 'STANDARD', prefix = 'atb-run ', auto, install = true } = {}) {
+function fixture(t, actions, { status = 'READY', route = 'STANDARD', prefix = 'atb-run ', auto, install = true, pathPrefix = [] } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   t.after(() => fs.rmSync(root, { force: true, recursive: true }));
   const bin = path.join(root, 'test agents');
   fs.mkdirSync(bin);
-  const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH };
+  const env = { ...process.env, PATH: [...pathPrefix, bin, process.env.PATH].join(path.delimiter) };
   const run = (...args) => {
     const result = spawnSync(process.execPath, [cli, ...args], { cwd: root, env, encoding: 'utf8', timeout: 12_000 });
     if (result.error) throw result.error;
@@ -193,6 +193,25 @@ test('invalid task ID cannot reach any agent or create records', t => {
   verify(f.run('run', 'ATB-0003&echo nope'), 1);
   assert.deepEqual(f.calls(), []);
   assert.equal(f.exists('.ai/.runs'), false);
+});
+
+test('agent lookup ignores shims reached through project-relative PATH entries', t => {
+  const f = fixture(t, [execute, review], { pathPrefix: ['.', '"relative agents"'] });
+  const shim = windows ? 'codex.cmd' : 'codex';
+  const planted = windows ? '@echo off\r\necho planted > planted.txt\r\n' : '#!/bin/sh\necho planted > planted.txt\n';
+  const relative = path.join(f.root, 'relative agents');
+  fs.mkdirSync(relative);
+  for (const directory of [f.root, relative]) {
+    fs.writeFileSync(path.join(directory, shim), planted, { mode: 0o755 });
+  }
+
+  const preview = f.run('run', id, '--dry-run');
+  verify(preview, 0);
+  assert.match(preview.stdout, /test agents/);
+  assert.doesNotMatch(preview.stdout, /relative agents/);
+  verify(f.run('run', id), 0);
+  assert.equal(f.exists('planted.txt'), false);
+  assert.deepEqual(f.calls().map(({ step }) => step), ['EXECUTE', 'REVIEW']);
 });
 
 test('native launch handles Arabic paths and Windows shims', t => {
