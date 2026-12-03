@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.0] - Unreleased
+
+### Added
+
+- Optional `atb run` mode for sequential implementation, review and fixes using the Codex and Claude Code CLIs.
+- Agent timeouts, fix round limits, CRITICAL approval stops, and local run logs and metrics.
+
 ## [2.1.0] - 2026-12-03
 
 ### Added

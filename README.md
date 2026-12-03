@@ -25,4 +25,8 @@ The npm command becomes available after release. From a source checkout, use `no
 
 Use `--dry-run` to preview installs and updates. Non-interactive writes require `--yes`. The CLI runs locally with zero runtime dependencies.
 
+## Auto-run (optional)
+
+With Codex and Claude Code installed and signed in, preview an existing task with `atb run ATB-0004 --dry-run`, then run `atb run ATB-0004`. The command hands off from implementation to review and follows up on requested fixes. See the [auto-run guide](docs/auto-run.md).
+
 See the [quickstart and FAQ](docs/quickstart.md), [protocol](docs/protocol.md), or [v2.0 migration](docs/migration.md).

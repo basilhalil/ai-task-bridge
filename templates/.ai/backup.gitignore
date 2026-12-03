@@ -1,3 +1,4 @@
 .backup/
+.runs/
 .atb-lock
 *.atb-new

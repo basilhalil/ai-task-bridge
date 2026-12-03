@@ -1,4 +1,4 @@
-<!-- ai-task-bridge:begin v=2.1.0 — managed block, edit outside it -->
+<!-- ai-task-bridge:begin v=2.2.0 — managed block, edit outside it -->
 @AGENTS.md
 
 ## AI Task Bridge — Claude Code role (overrides the default role above)

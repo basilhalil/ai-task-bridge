@@ -1,4 +1,4 @@
-<!-- ai-task-bridge:begin v=2.1.0 — managed block, edit outside it -->
+<!-- ai-task-bridge:begin v=2.2.0 — managed block, edit outside it -->
 ## AI Task Bridge
 Shared memory for AI assistants lives in `.ai/`. On session start read `.ai/PROTOCOL.md`,
 `.ai/PROJECT.md` and `.ai/config.json`. For a task ID, read only `.ai/tasks/<ID>.md`.

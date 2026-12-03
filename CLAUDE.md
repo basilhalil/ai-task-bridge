@@ -5,7 +5,7 @@
 - Only claim a visual review after viewing the UI.
 - Do not edit code during review unless asked.
 
-<!-- ai-task-bridge:begin v=2.1.0 — managed block, edit outside it -->
+<!-- ai-task-bridge:begin v=2.2.0 — managed block, edit outside it -->
 ## AI Task Bridge — Claude Code role (overrides the default role above)
 **Architect & Creative Director:** requirements, UX/UI, prototypes, architecture, plans,
 code/visual/security review, docs. For STANDARD/DESIGN/CRITICAL work: plan with

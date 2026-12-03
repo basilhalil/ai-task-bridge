@@ -7,7 +7,7 @@
 - Do not store passwords, tokens, or sensitive personal or beneficiary data in shared files.
 - Never revert others' changes. Push, deployment, destructive deletion, and risky data migration require explicit user approval.
 
-<!-- ai-task-bridge:begin v=2.1.0 — managed block, edit outside it -->
+<!-- ai-task-bridge:begin v=2.2.0 — managed block, edit outside it -->
 ## AI Task Bridge
 Shared memory for AI assistants lives in `.ai/`. On session start read `.ai/PROTOCOL.md`,
 `.ai/PROJECT.md` and `.ai/config.json`. For a task ID, read only `.ai/tasks/<ID>.md`.

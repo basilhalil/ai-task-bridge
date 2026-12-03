@@ -9,3 +9,5 @@
 7. Record branch and base commit (`none` if no Git).
 8. Add the index line to `TASKS.md`; set status READY when core requirements are resolved.
 9. Give the user the ID and the execute command (`EXECUTE <ID>`). Stop.
+
+When asked for PLAN+RUN / خطط وشغّل, start `atb run <ID>` once the plan is READY and report the outcome when it exits. RUN / شغّل <ID> starts the same command for an existing task.

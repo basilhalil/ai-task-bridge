@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { autoConfig, findAgent } from './agents.js';
 import { inspectBlock, countImports } from './blocks.js';
 import { entryFiles, managed, manifestFile, read, safePath, version } from './files.js';
 import { parseManifest } from './manifest.js';
@@ -65,6 +66,12 @@ export function diagnose(root, budget) {
       const config = JSON.parse(contents.get('.ai/config.json'));
       if (!/^\d+\.\d+\.\d+$/.test(config.version ?? '') || !validPrefix(config.prefix) ||
           !validLanguage(config.userLanguage)) throw new Error();
+      if (config.auto !== undefined) {
+        const { implementer, reviewer } = autoConfig(config.auto);
+        for (const name of [implementer, reviewer]) {
+          if (!findAgent(name, root)) warnings.push('Auto-run agent ' + name + ' is not on PATH');
+        }
+      }
     } catch {
       errors.push('Invalid .ai/config.json');
     }

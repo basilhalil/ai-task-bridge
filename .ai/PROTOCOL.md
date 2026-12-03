@@ -1,4 +1,4 @@
-# AI Task Bridge — Core Protocol (v2.1)
+# AI Task Bridge — Core Protocol (v2.2)
 Always-read core. Command details live in `.ai/protocol/*.md` — read only the one you need.
 
 ## Language
@@ -15,6 +15,7 @@ Instruction/task files, code, commits: English. Talk to the user in `config.json
 ## Commands (any language, natural phrasing)
 PLAN/خطط → `protocol/plan.md` · EXECUTE/نفذ, FIX/أصلح, RESUME/أكمل → `protocol/execute.md` ·
 REVIEW/راجع → `protocol/review.md` · STATUS/حالة → read `TASKS.md` (or run `atb status`).
+RUN/شغّل <ID> → `atb run <ID>` · PLAN+RUN/خطط وشغّل → plan, then run the READY task.
 
 ## Tasks
 - ID: `<prefix>-NNNN`; next = highest in `TASKS.md` and `tasks/` + 1; only the planner allocates.
