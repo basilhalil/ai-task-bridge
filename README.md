@@ -28,6 +28,7 @@ The npm command becomes available after release. From a source checkout, use `no
 | `atb update` | Update managed blocks and unchanged protocol files. |
 | `atb doctor --budget` | Validate installation, task metadata and the 8 KiB context budget. |
 | `atb status --write` | Regenerate the task index. Omit `--write` to preview it. |
+| `npx ai-task-bridge run <ID>` | [Optional auto-run](docs/auto-run.md) for implementation, review, and fixes. Use `--dry-run` to preview. |
 
 Use `--dry-run` to preview installs and updates. Non-interactive writes require `--yes`. The CLI runs locally with zero runtime dependencies.
 

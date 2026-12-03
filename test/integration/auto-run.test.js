@@ -114,7 +114,7 @@ test('an implementer can report BLOCKED', t => {
   const f = fixture(t, [{ step: 'EXECUTE', status: 'BLOCKED', note: '- Missing input' }]);
   const result = f.run('run', id);
   verify(result, 4);
-  assert.match(result.stdout, /Missing input[\s\S]*atb run ATB-0003/);
+  assert.match(result.stdout, /Missing input[\s\S]*npx ai-task-bridge run ATB-0003/);
   assert.equal(f.calls().length, 1);
 });
 
@@ -122,7 +122,7 @@ test('agent failure adds a checkpoint note and releases its own active_agent', t
   const f = fixture(t, [{ step: 'EXECUTE', code: 9, active: true }]);
   verify(f.run('run', id), 4);
   assert.match(f.read(task), /active_agent: none/);
-  assert.match(f.read(task), /## Checkpoint[\s\S]*auto-run stopped at EXECUTE: agent exited with 9; resume with atb run ATB-0003[\s\S]*## Next/);
+  assert.match(f.read(task), /## Checkpoint[\s\S]*auto-run stopped at EXECUTE: agent exited with 9; resume with npx ai-task-bridge run ATB-0003[\s\S]*## Next/);
   assert.equal(f.exists('.ai/.atb-lock'), false);
 });
 

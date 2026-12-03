@@ -220,7 +220,7 @@ export async function runTask(root, id, flags) {
     }
 
     const status = restoreStatus ?? state?.task.status ?? 'UNKNOWN';
-    const resume = 'atb run ' + id;
+    const resume = 'npx ai-task-bridge run ' + id;
     if (code === 5) console.log('Fix round cap reached. Review the task before resuming: ' + resume);
     else if (code === 6) console.log('Awaiting user approval for the CRITICAL task.');
     else if (reason) console.error('Auto-run stopped: ' + reason + '. Resume with ' + resume);

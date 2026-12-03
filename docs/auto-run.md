@@ -3,8 +3,8 @@
 Install the official Codex and Claude Code CLIs and sign in to each. Use a Git checkout you trust with AI Task Bridge installed. Open a regular terminal such as Windows PowerShell outside the Codex app sandbox, and run these commands from the project root.
 
 ```sh
-atb run ATB-0004 --dry-run
-atb run ATB-0004
+npx ai-task-bridge run ATB-0004 --dry-run
+npx ai-task-bridge run ATB-0004
 ```
 
 The preview prints argument arrays and stdin prompts. A real run uses the agents one at a time, reads task status after each step, and completes at most two fix rounds by default. A CRITICAL reviewer records approval in the Checkpoint and leaves the task at TESTED for the user.
