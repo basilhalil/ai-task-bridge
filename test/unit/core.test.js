@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inspectBlock, mergeBlock } from '../../src/blocks.js';
-import { template } from '../../src/files.js';
+import { template, version } from '../../src/files.js';
 import { parseFrontmatter } from '../../src/frontmatter.js';
 import { hash, parseManifest } from '../../src/manifest.js';
 import { derivePrefix, validPrefix } from '../../src/prefix.js';
@@ -9,7 +9,7 @@ import { secretFindings } from '../../src/doctor.js';
 
 test('markers preserve the rest of the file, including BOM and mixed surroundings', () => {
   const block = template('AGENTS.block.md').trimEnd().replaceAll('\n', '\r\n');
-  const old = '\uFEFFintro\n' + block.replace('v=2.1.0', 'v=2.0.0') + '\r\nend\n';
+  const old = '\uFEFFintro\n' + block.replace('v=' + version, 'v=2.0.0') + '\r\nend\n';
   assert.equal(mergeBlock(old, template('AGENTS.block.md'), 'AGENTS.md'), '\uFEFFintro\n' + block + '\r\nend\n');
   assert.throws(() => inspectBlock(block + '\n' + block, 'AGENTS.md'), /lines /);
   assert.throws(() => inspectBlock(block.split('\r\n')[0], 'AGENTS.md'), /lines 1/);

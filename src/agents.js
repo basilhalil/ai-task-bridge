@@ -90,7 +90,7 @@ export function invocation(executable, args) {
   if (!windows || !/\.(?:cmd|bat)$/i.test(executable)) return { executable, args };
   // Only the resolved shim and generated arguments reach cmd.exe. The prompt goes via stdin.
   const words = [executable, ...args];
-  if (words.some(word => /["%!\r\n\0]/.test(word))) {
+  if (words.some(word => /["%\r\n\0]/.test(word))) {
     throw new Error('Unsupported character in Windows agent shim path or arguments');
   }
   const command = '"' + words.map(word => '"' + word + '"').join(' ') + '"';

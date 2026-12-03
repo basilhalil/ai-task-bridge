@@ -40,17 +40,23 @@ function fileStem(id, token, step, agent, number) {
 }
 
 function killTree(child) {
-  if (!child.pid) return;
+  if (!child.pid) return true;
   if (windows) {
     const tool = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
     const result = spawnSync(tool, ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, timeout: 5000 });
-    if (result.status !== 0) child.kill();
+    if (result.status === 0) return true;
+    child.kill();
+    return false;
   } else {
     try {
       process.kill(-child.pid, 'SIGKILL');
     } catch (error) {
-      if (error.code !== 'ESRCH') throw error;
+      if (error.code !== 'ESRCH') {
+        child.kill();
+        return false;
+      }
     }
+    return true;
   }
 }
 
@@ -60,17 +66,19 @@ async function runAgent(root, command, executable, logFile, timeout, signal) {
   fs.mkdirSync(path.dirname(log), { recursive: true, mode: 0o700 });
   const fd = fs.openSync(log, 'wx', 0o600);
   try {
-    if (signal.aborted) return 'interrupted by ' + signal.reason;
+    if (signal.aborted) return { reason: 'interrupted by ' + signal.reason, treeUnconfirmed: false };
     return await new Promise(resolve => {
       const child = spawn(launch.executable, launch.args, {
         cwd: root, windowsHide: true, windowsVerbatimArguments: launch.windowsVerbatimArguments,
         detached: !windows, stdio: ['pipe', fd, fd],
       });
       let failure;
+      let treeUnconfirmed = false;
       const stop = reason => {
         if (failure) return;
         failure = reason;
-        killTree(child);
+        treeUnconfirmed = !killTree(child);
+        if (treeUnconfirmed) failure += '; could not confirm agent tree stopped, lock retained';
       };
       const interrupt = () => stop('interrupted by ' + signal.reason);
       const timer = setTimeout(() => stop('timeout'), timeout);
@@ -79,7 +87,7 @@ async function runAgent(root, command, executable, logFile, timeout, signal) {
       child.once('close', (code, childSignal) => {
         clearTimeout(timer);
         signal.removeEventListener('abort', interrupt);
-        resolve(failure ?? (code === 0 ? undefined : 'agent exited with ' + (childSignal ?? code)));
+        resolve({ reason: failure ?? (code === 0 ? undefined : 'agent exited with ' + (childSignal ?? code)), treeUnconfirmed });
       });
       child.stdin.on('error', error => {
         if (error.code !== 'EPIPE' && error.code !== 'ERR_STREAM_DESTROYED') stop('could not send prompt');
@@ -140,7 +148,8 @@ export async function runTask(root, id, flags) {
   let steps = 0;
   let reason;
   let code;
-  let rejectedDone = false;
+  let restoreStatus;
+  let treeUnconfirmed = false;
   let lastAgent;
   let route = state.task.route;
   try {
@@ -177,7 +186,9 @@ export async function runTask(root, id, flags) {
       safePath(root, stem + '.last.md');
       const stepStart = performance.now();
       try {
-        reason = await runAgent(root, command, executable, stem + '.log', settings.stepTimeoutMinutes * 60_000, cancel.signal);
+        const result = await runAgent(root, command, executable, stem + '.log', settings.stepTimeoutMinutes * 60_000, cancel.signal);
+        reason = result.reason;
+        treeUnconfirmed = result.treeUnconfirmed;
       } catch (error) {
         reason = error.message;
       }
@@ -186,14 +197,14 @@ export async function runTask(root, id, flags) {
         state = readTask(root, file, id);
         if (state.task.route !== route) reason ??= 'agent changed the task route';
         if (route === 'CRITICAL' && state.task.status === 'DONE') {
-          rejectedDone = true;
+          restoreStatus = previous.task.status;
           reason ??= 'agent attempted DONE before CRITICAL user approval';
         }
       } catch (error) {
         reason ??= error.message;
         state = undefined;
       }
-      const status = rejectedDone ? 'TESTED' : state?.task.status ?? 'UNKNOWN';
+      const status = restoreStatus ?? state?.task.status ?? 'UNKNOWN';
       console.log('[' + steps + '] ' + agent + ' ' + step + ' ' + id + ' -> ' + status +
         ' (' + ((performance.now() - stepStart) / 1000).toFixed(1) + 's)');
       if (!reason && step === 'REVIEW' && route === 'CRITICAL' && status === 'TESTED' &&
@@ -208,7 +219,7 @@ export async function runTask(root, id, flags) {
       }
     }
 
-    const status = rejectedDone ? 'TESTED' : state?.task.status ?? 'UNKNOWN';
+    const status = restoreStatus ?? state?.task.status ?? 'UNKNOWN';
     const resume = 'atb run ' + id;
     if (code === 5) console.log('Fix round cap reached. Review the task before resuming: ' + resume);
     else if (code === 6) console.log('Awaiting user approval for the CRITICAL task.');
@@ -221,11 +232,11 @@ export async function runTask(root, id, flags) {
     recordRun(root, lock, { id, route, settings, elapsed: (performance.now() - start) / 1000, fixes, status, file,
       note: reason ? 'auto-run stopped at ' + (decision.step ?? 'start') + ': ' + reason.replace(/[\r\n]+/g, ' ') +
         '; resume with ' + resume : undefined,
-      rejectedDone, lastAgent: reason ? lastAgent : undefined });
+      restoreStatus, lastAgent: reason && !treeUnconfirmed ? lastAgent : undefined });
     return code;
   } finally {
     process.removeListener('SIGINT', interrupt);
     process.removeListener('SIGTERM', terminate);
-    lock.release();
+    lock.release({ preserve: treeUnconfirmed });
   }
 }

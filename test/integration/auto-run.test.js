@@ -1,0 +1,202 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { test } from 'node:test';
+
+const cli = fileURLToPath(new URL('../../bin/atb.js', import.meta.url));
+const windows = process.platform === 'win32';
+const id = 'ATB-0003';
+const task = '.ai/tasks/' + id + '.md';
+const agentSource = String.raw`
+const fs = require('node:fs');
+const [agent, ...args] = process.argv.slice(2);
+const [step, id] = fs.readFileSync(0, 'utf8').split(/\s+/, 2);
+const calls = fs.existsSync('calls.jsonl') ? fs.readFileSync('calls.jsonl', 'utf8').trim().split('\n').length : 0;
+const action = JSON.parse(fs.readFileSync('scenario.json', 'utf8'))[calls];
+fs.appendFileSync('calls.jsonl', JSON.stringify({ agent, step, id, args, pid: process.pid }) + '\n');
+if (!action || action.step !== step) process.exit(99);
+const file = '.ai/tasks/' + id + '.md';
+let text = fs.readFileSync(file, 'utf8');
+if (action.status) text = text.replace(/^status: .*$/m, 'status: ' + action.status);
+if (action.note) text = text.replace('## Checkpoint\n', '## Checkpoint\n' + action.note + '\n');
+if (action.active) text = text.replace(/^active_agent: .*$/m, 'active_agent: ' + agent + '@' + new Date().toISOString());
+fs.writeFileSync(file, text);
+console.log(agent, step, 'stdout');
+console.error(agent, step, 'stderr');
+if (action.sleep) setTimeout(() => {}, action.sleep);
+else process.exitCode = action.code || 0;
+`;
+
+function fixture(t, actions, { status = 'READY', route = 'STANDARD', prefix = 'atb-run ', auto, install = true } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  t.after(() => fs.rmSync(root, { force: true, recursive: true }));
+  const bin = path.join(root, 'test agents');
+  fs.mkdirSync(bin);
+  const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH };
+  const run = (...args) => {
+    const result = spawnSync(process.execPath, [cli, ...args], { cwd: root, env, encoding: 'utf8', timeout: 12_000 });
+    if (result.error) throw result.error;
+    return result;
+  };
+  const write = (name, contents) => fs.writeFileSync(path.join(root, name), contents);
+  const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+  const exists = name => fs.existsSync(path.join(root, name));
+  const init = run('init', '--yes');
+  assert.equal(init.status, 0, init.stderr);
+  write(task, '---\nid: ' + id + '\ntitle: Example task\nroute: ' + route + '\nstatus: ' + status +
+    '\nactive_agent: none\n---\n\n## Checkpoint\n- Starting\n\n## Next\nKeep this text.\n');
+  write('scenario.json', JSON.stringify(actions));
+  if (auto) {
+    const config = JSON.parse(read('.ai/config.json'));
+    config.auto = auto;
+    write('.ai/config.json', JSON.stringify(config));
+  }
+  if (install) {
+    write('test agents/fake.cjs', agentSource);
+    for (const agent of ['codex', 'claude']) {
+      if (windows) write('test agents/' + agent + '.cmd', '@echo off\r\nnode "%~dp0fake.cjs" ' + agent + ' %*\r\n');
+      else {
+        const shim = path.join(bin, agent);
+        fs.writeFileSync(shim, '#!/bin/sh\nexec node "$(dirname "$0")/fake.cjs" ' + agent + ' "$@"\n', { mode: 0o755 });
+      }
+    }
+  }
+  return { root, read, write, exists, run, calls: () => exists('calls.jsonl')
+    ? read('calls.jsonl').trim().split('\n').map(line => JSON.parse(line)) : [] };
+}
+
+function verify(result, code) {
+  assert.equal(result.status, code, result.stdout + '\n' + result.stderr);
+}
+
+const execute = { step: 'EXECUTE', status: 'TESTED' };
+const review = { step: 'REVIEW', status: 'DONE' };
+const request = { step: 'REVIEW', status: 'CHANGES_REQUESTED' };
+const fix = { step: 'FIX', status: 'TESTED' };
+
+test('happy path writes two logs, metrics and the refreshed index', t => {
+  const f = fixture(t, [execute, review]);
+  verify(f.run('run', id), 0);
+  assert.deepEqual(f.calls().map(({ agent, step }) => [agent, step]), [['codex', 'EXECUTE'], ['claude', 'REVIEW']]);
+  assert.ok(f.calls()[0].args.includes('workspace-write'));
+  assert.ok(f.calls()[1].args.includes('Edit(/.ai/tasks/ATB-0003.md)'));
+  assert.match(f.read('.ai/METRICS.md'), /\| ATB-0003 \| STANDARD \| codex \| claude \| [\d.]+ \| 0 \| DONE \| — \|/);
+  assert.match(f.read('.ai/TASKS.md'), /ATB-0003.*DONE/);
+  assert.doesNotMatch(f.read(task), /auto-run stopped/);
+  assert.equal(f.exists('.ai/.atb-lock'), false);
+  const directory = '.ai/.runs/' + id;
+  const logs = fs.readdirSync(path.join(f.root, directory));
+  assert.equal(logs.length, 2);
+  for (const name of logs) assert.match(f.read(directory + '/' + name), /stdout[\s\S]*stderr/);
+});
+
+test('one fix round supports swapped roles', t => {
+  const f = fixture(t, [execute, request, fix, review]);
+  verify(f.run('run', id, '--implementer', 'claude', '--reviewer', 'codex'), 0);
+  assert.deepEqual(f.calls().map(({ agent, step }) => [agent, step]), [
+    ['claude', 'EXECUTE'], ['codex', 'REVIEW'], ['claude', 'FIX'], ['codex', 'REVIEW'],
+  ]);
+  assert.match(f.read('.ai/METRICS.md'), /\| 1 \| DONE \|/);
+});
+
+test('fix round cap leaves CHANGES_REQUESTED intact', t => {
+  const f = fixture(t, [execute, request, fix, request], { auto: { maxFixRounds: 4 } });
+  verify(f.run('run', id, '--max-fix-rounds', '1'), 5);
+  assert.equal(f.calls().length, 4);
+  assert.match(f.read(task), /status: CHANGES_REQUESTED/);
+  assert.match(f.read('.ai/METRICS.md'), /\| 1 \| CHANGES_REQUESTED \|/);
+});
+
+test('an implementer can report BLOCKED', t => {
+  const f = fixture(t, [{ step: 'EXECUTE', status: 'BLOCKED', note: '- Missing input' }]);
+  const result = f.run('run', id);
+  verify(result, 4);
+  assert.match(result.stdout, /Missing input[\s\S]*atb run ATB-0003/);
+  assert.equal(f.calls().length, 1);
+});
+
+test('agent failure adds a checkpoint note and releases its own active_agent', t => {
+  const f = fixture(t, [{ step: 'EXECUTE', code: 9, active: true }]);
+  verify(f.run('run', id), 4);
+  assert.match(f.read(task), /active_agent: none/);
+  assert.match(f.read(task), /## Checkpoint[\s\S]*auto-run stopped at EXECUTE: agent exited with 9; resume with atb run ATB-0003[\s\S]*## Next/);
+  assert.equal(f.exists('.ai/.atb-lock'), false);
+});
+
+test('an unchanged status stops the loop', t => {
+  const f = fixture(t, [{ step: 'EXECUTE' }]);
+  verify(f.run('run', id), 4);
+  assert.match(f.read(task), /task status unchanged/);
+  assert.equal(f.calls().length, 1);
+});
+
+test('timeout ends the child and records a resume note', t => {
+  const f = fixture(t, [{ step: 'EXECUTE', sleep: 30_000 }]);
+  verify(f.run('run', id, '--timeout', '0.02'), 4);
+  assert.match(f.read(task), /auto-run stopped at EXECUTE: timeout/);
+  assert.equal(f.exists('.ai/.atb-lock'), false);
+  assert.throws(() => process.kill(f.calls()[0].pid, 0), { code: 'ESRCH' });
+});
+
+test('CRITICAL stops for user approval with status TESTED', t => {
+  const f = fixture(t, [execute, { step: 'REVIEW', note: 'Review: approved, awaiting user approval' }], { route: 'CRITICAL' });
+  verify(f.run('run', id), 6);
+  assert.match(f.read(task), /status: TESTED/);
+  assert.doesNotMatch(f.read(task), /auto-run stopped/);
+  assert.match(f.read('.ai/METRICS.md'), /\| TESTED \|/);
+});
+
+test('a CRITICAL reviewer cannot mark the task DONE', t => {
+  const f = fixture(t, [execute, review], { route: 'CRITICAL' });
+  verify(f.run('run', id), 4);
+  assert.match(f.read(task), /status: TESTED/);
+  assert.match(f.read(task), /agent attempted DONE before CRITICAL user approval/);
+  assert.match(f.read('.ai/TASKS.md'), /ATB-0003.*TESTED/);
+});
+
+test('PLANNING refuses to start', t => {
+  const f = fixture(t, [], { status: 'PLANNING' });
+  verify(f.run('run', id), 1);
+  assert.deepEqual(f.calls(), []);
+  assert.equal(f.exists('.ai/.runs'), false);
+});
+
+test('a held lock refuses a second run', t => {
+  const f = fixture(t, []);
+  f.write('.ai/.atb-lock', 'existing lock');
+  const result = f.run('run', id);
+  verify(result, 1);
+  assert.match(result.stderr, /Another atb run may be in progress/);
+  assert.equal(f.read('.ai/.atb-lock'), 'existing lock');
+  assert.deepEqual(f.calls(), []);
+});
+
+test('dry run prints commands and does not spawn or write', t => {
+  const f = fixture(t, []);
+  const before = f.read(task);
+  const metrics = f.read('.ai/METRICS.md');
+  const result = f.run('run', id, '--dry-run');
+  verify(result, 0);
+  assert.match(result.stdout, /workspace-write[\s\S]*EXECUTE ATB-0003[\s\S]*REVIEW ATB-0003/);
+  assert.equal(f.read(task), before);
+  assert.equal(f.read('.ai/METRICS.md'), metrics);
+  assert.deepEqual(f.calls(), []);
+  assert.equal(f.exists('.ai/.runs'), false);
+  assert.equal(f.exists('.ai/.atb-lock'), false);
+});
+
+test('invalid task ID cannot reach any agent or create records', t => {
+  const f = fixture(t, []);
+  verify(f.run('run', 'ATB-0003&echo nope'), 1);
+  assert.deepEqual(f.calls(), []);
+  assert.equal(f.exists('.ai/.runs'), false);
+});
+
+test('native launch handles Arabic paths and Windows shims', t => {
+  const f = fixture(t, [execute, review], { prefix: 'atb مشروع تجريبي ' });
+  verify(f.run('run', id), 0);
+  assert.deepEqual(f.calls().map(({ step }) => step), ['EXECUTE', 'REVIEW']);
+});

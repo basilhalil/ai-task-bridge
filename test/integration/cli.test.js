@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { hash } from '../../src/manifest.js';
+import { version } from '../../src/files.js';
 
 const cli = fileURLToPath(new URL('../../bin/atb.js', import.meta.url));
 const managed = '.ai/PROTOCOL.md';
@@ -71,14 +72,14 @@ test('4: CRLF and BOM on both entry files', t => {
     assert.ok(f.read(file).startsWith(original + '\r\n<!--'));
     assert.doesNotMatch(f.read(file), /(?<!\r)\n/);
     assert.deepEqual(f.backups(file), [original]);
-    f.write(file, f.read(file).replace('v=2.1.0', 'v=2.0.0') + '\r\nTail');
+    f.write(file, f.read(file).replace('v=' + version, 'v=2.0.0') + '\r\nTail');
   }
   ok(f.run('update', '--yes'));
   for (const file of ['AGENTS.md', 'CLAUDE.md']) {
     const actual = f.read(file);
     assert.ok(actual.startsWith(original + '\r\n<!--'));
     assert.ok(actual.endsWith('\r\nTail'));
-    assert.match(actual, /v=2\.1\.0/);
+    assert.ok(actual.includes('v=' + version));
   }
 });
 
@@ -98,7 +99,7 @@ test('5: previous-version hashes authorize replacing old managed files', t => {
   assert.equal(f.read('.ai/PROJECT.md'), 'Local project facts');
   assert.deepEqual(f.backups(managed), ['previous release\n']);
   assert.equal(f.backups(file).length, 1);
-  assert.equal(JSON.parse(f.read(file)).version, '2.1.0');
+  assert.equal(JSON.parse(f.read(file)).version, version);
 });
 
 test('6: local managed edits produce a stable conflict, even across retries', t => {
@@ -164,7 +165,7 @@ test('a stale lock blocks updates with recovery instructions and ignore rules mi
 
   fs.unlinkSync(path.join(f.root, lock));
   ok(f.run('update', '--yes'));
-  assert.equal(f.read(ignore), existing + '.atb-lock\r\n*.atb-new\r\n');
+  assert.equal(f.read(ignore), existing + '.runs/\r\n.atb-lock\r\n*.atb-new\r\n');
   assert.deepEqual(f.backups(ignore), [existing]);
   assert.equal(f.exists(lock), false);
   assert.match(ok(f.run('update', '--yes')), /No changes planned/);

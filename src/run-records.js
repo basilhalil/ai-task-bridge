@@ -22,7 +22,7 @@ const heading = '## Auto-run metrics';
 const table = '| Task | Route | Implementer | Reviewer | Elapsed seconds | Fix rounds | Final status | Usage |\n' +
   '| --- | --- | --- | --- | --- | --- | --- | --- |\n';
 
-export function recordRun(root, lock, { id, route, settings, elapsed, fixes, status, file, note, rejectedDone, lastAgent }) {
+export function recordRun(root, lock, { id, route, settings, elapsed, fixes, status, file, note, restoreStatus, lastAgent }) {
   const actions = [];
   const add = (file, before, after) => {
     const bytes = Buffer.from(after);
@@ -36,7 +36,7 @@ export function recordRun(root, lock, { id, route, settings, elapsed, fixes, sta
     if (end >= 0 && close >= 0) {
       const boundary = end + 3 + close;
       let frontmatter = text.slice(0, boundary);
-      if (rejectedDone) frontmatter = frontmatter.replace(/^status:[^\r\n]*/m, 'status: TESTED');
+      if (restoreStatus) frontmatter = frontmatter.replace(/^status:[^\r\n]*/m, 'status: ' + restoreStatus);
       if (lastAgent) {
         const owned = new RegExp('^active_agent:[ \\t]*' + lastAgent + '@[^\\r\\n]*', 'im');
         frontmatter = frontmatter.replace(owned, 'active_agent: none');
@@ -51,12 +51,19 @@ export function recordRun(root, lock, { id, route, settings, elapsed, fixes, sta
   const eol = metrics.includes('\r\n') ? '\r\n' : '\n';
   const row = '| ' + [id, route, settings.implementer, settings.reviewer, elapsed.toFixed(2), fixes, status, '—'].join(' | ') + ' |';
   // The existing manual metrics table has a different schema.
-  const addition = metrics.split(/\r?\n/).includes(heading) ? row : eol + heading + eol + eol + table.replaceAll('\n', eol) + row;
-  add(metricsPath, before, metrics.trimEnd() + eol + addition + eol);
+  const sections = metrics.split(/(?=^## )/m);
+  const index = sections.findIndex(section => section.split(/\r?\n/, 1)[0] === heading);
+  if (index < 0) {
+    const gap = metrics.endsWith(eol + eol) ? '' : metrics.endsWith(eol) ? eol : eol + eol;
+    sections.push(gap + heading + eol + eol + table.replaceAll('\n', eol) + row + eol);
+  } else {
+    sections[index] = sections[index].trimEnd() + eol + row + eol + (index < sections.length - 1 ? eol : '');
+  }
+  add(metricsPath, before, sections.join(''));
   const { records, errors } = collectTasks(root);
   if (!errors.length) {
     const record = records.find(record => record.file === file);
-    if (record && rejectedDone) record.task.status = status;
+    if (record && restoreStatus) record.task.status = status;
     const index = '.ai/TASKS.md';
     add(index, read(root, index), formatIndex(records));
   }

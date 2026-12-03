@@ -34,6 +34,6 @@ Flags `--implementer`, `--reviewer`, `--max-fix-rounds`, and `--timeout` overrid
 | 5 | Fix round cap reached |
 | 6 | Awaiting user approval for a CRITICAL task |
 
-On failure, inspect the task Checkpoint and the raw logs in `.ai/.runs/<ID>/`. Resolve the issue, then rerun the same command. Store raw logs locally and review them before sharing. Each run adds a row to `.ai/METRICS.md`. If a process shut down before releasing `.ai/.atb-lock`, verify no ATB process is running before removing that lock.
+On failure, inspect the task Checkpoint and the raw logs in `.ai/.runs/<ID>/`. Resolve the issue, then rerun the same command. Store raw logs locally and review them before sharing. Each run adds a row to `.ai/METRICS.md`. If the lock remains, verify that ATB and its agent subprocesses have stopped before removing `.ai/.atb-lock`.
 
 Codex runs with workspace-write and approval requests disabled. Claude review uses tool permissions for reads, the task file, and selected local verification commands. Follow your workspace policies and use a trusted checkout. For tool permission details, see the [Claude Code settings documentation](https://code.claude.com/docs/en/settings).

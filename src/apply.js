@@ -39,8 +39,9 @@ export function acquireLock(root) {
   const identity = fs.fstatSync(lockHandle);
   return {
     root,
-    release() {
+    release({ preserve = false } = {}) {
       fs.closeSync(lockHandle);
+      if (preserve) return;
       const current = fs.lstatSync(lock, { throwIfNoEntry: false });
       if (current?.ino === identity.ino && current.dev === identity.dev) fs.unlinkSync(lock);
     },
