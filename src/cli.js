@@ -5,9 +5,9 @@ import { apply, backupFolder } from './apply.js';
 import { diagnose } from './doctor.js';
 import { read, target, template, version } from './files.js';
 import { buildPlan } from './plan.js';
-import { derivePrefix, validLanguage, validPrefix } from './prefix.js';
+import { derivePrefix, hasLatinLetters, validLanguage, validPrefix } from './prefix.js';
 import { runTask } from './run.js';
-import { collectTasks, formatIndex } from './status.js';
+import { collectTasks, formatIndex, runningSteps } from './status.js';
 import { gitWarnings, printDiagnostics } from './term.js';
 
 const help = 'AI Task Bridge ' + version + '\n\n' +
@@ -15,7 +15,7 @@ const help = 'AI Task Bridge ' + version + '\n\n' +
   '  atb update [--dry-run] [--yes]\n' +
   '  atb doctor [--budget]\n' +
   '  atb status [--write]\n' +
-  '  atb run <ID> [--dry-run] [--implementer AGENT] [--reviewer AGENT] [--max-fix-rounds N] [--timeout MINUTES]\n' +
+  '  atb run <ID> [--dry-run] [--quiet] [--implementer AGENT] [--reviewer AGENT] [--max-fix-rounds N] [--timeout MINUTES]\n' +
   '  atb --version | help';
 const writeOptions = { 'dry-run': { type: 'boolean' }, yes: { type: 'boolean' } };
 const options = {
@@ -23,7 +23,7 @@ const options = {
   update: writeOptions,
   doctor: { budget: { type: 'boolean' } },
   status: { write: { type: 'boolean' } },
-  run: { 'dry-run': { type: 'boolean' }, implementer: { type: 'string' }, reviewer: { type: 'string' },
+  run: { 'dry-run': { type: 'boolean' }, quiet: { type: 'boolean' }, implementer: { type: 'string' }, reviewer: { type: 'string' },
     'max-fix-rounds': { type: 'string' }, timeout: { type: 'string' } },
 };
 
@@ -52,6 +52,7 @@ export async function main([command = 'help', ...args]) {
     if (errors.length) return 1;
     const index = formatIndex(records);
     process.stdout.write(index);
+    for (const step of runningSteps(root, records)) console.log(step);
     if (values.write) {
       const file = '.ai/TASKS.md';
       const before = read(root, file);
@@ -60,13 +61,18 @@ export async function main([command = 'help', ...args]) {
     }
     return 0;
   }
-  const prefix = values.prefix ?? derivePrefix(path.basename(root));
+  const folder = path.basename(root);
+  const prefix = values.prefix ?? derivePrefix(folder);
   const language = values.lang ?? 'en';
   if (!validPrefix(prefix)) throw new Error('Invalid prefix. Use 2-6 uppercase letters or digits, starting with a letter.');
   if (!validLanguage(language)) throw new Error('Invalid language tag.');
   const readFile = file => read(root, file);
   const { actions, conflict } = buildPlan({ read: readFile, template, command, version, prefix, language });
   console.log('AI Task Bridge ' + version + ' - ' + command + ' in ' + root);
+  if (values.prefix === undefined && !hasLatinLetters(folder) &&
+      actions.some(({ file, kind }) => file === '.ai/config.json' && kind === 'create')) {
+    console.log('Prefix ATB was used because the folder name has no Latin letters; pass --prefix to choose one.');
+  }
   printDiagnostics(gitWarnings(root), 'Warning', process.stderr);
   for (const { file, kind } of actions) {
     console.log('  ' + kind + '  ' + file + (file === '.ai/config.json' ? ' (prefix ' + prefix + ', language ' + language + ')' : ''));
@@ -75,9 +81,9 @@ export async function main([command = 'help', ...args]) {
     console.log('No changes planned.');
     return 0;
   }
+  if (values['dry-run']) return 0;
   const backup = backupFolder();
   if (actions.some(action => action.before && action.after)) console.log('Backup -> ' + backup + '/');
-  if (values['dry-run']) return 0;
   if (actions.some(action => action.after) && !values.yes) {
     if (!process.stdin.isTTY || !process.stdout.isTTY) {
       console.error('Confirmation required. Re-run with --yes to apply this plan.');

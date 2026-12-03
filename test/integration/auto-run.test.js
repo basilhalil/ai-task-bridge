@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 
 const cli = fileURLToPath(new URL('../../bin/atb.js', import.meta.url));
@@ -24,15 +26,27 @@ if (action.status) text = text.replace(/^status: .*$/m, 'status: ' + action.stat
 if (action.note) text = text.replace('## Checkpoint\n', '## Checkpoint\n' + action.note + '\n');
 if (action.active) text = text.replace(/^active_agent: .*$/m, 'active_agent: ' + agent + '@' + new Date().toISOString());
 fs.writeFileSync(file, text);
-console.log(agent, step, 'stdout');
-console.error(agent, step, 'stderr');
+if (action.bytes) {
+  const bytes = Buffer.from(action.bytes, 'base64');
+  const split = bytes.indexOf(0xc3) + 1;
+  fs.writeSync(1, bytes.subarray(0, split));
+  fs.writeSync(1, bytes.subarray(split));
+} else {
+  console.log(agent, step, 'stdout');
+  console.error(agent, step, 'stderr');
+}
+if (action.holdOutput) {
+  require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 6000)'], {
+    windowsHide: true, stdio: ['ignore', 'inherit', 'inherit'],
+  }).unref();
+}
 if (action.sleep) setTimeout(() => {}, action.sleep);
 else process.exitCode = action.code || 0;
 `;
 
 function fixture(t, actions, { status = 'READY', route = 'STANDARD', prefix = 'atb-run ', auto, install = true, pathPrefix = [] } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  t.after(() => fs.rmSync(root, { force: true, recursive: true }));
+  t.after(() => fs.promises.rm(root, { force: true, recursive: true, maxRetries: 20, retryDelay: 50 }));
   const bin = path.join(root, 'test agents');
   fs.mkdirSync(bin);
   const env = { ...process.env, PATH: [...pathPrefix, bin, process.env.PATH].join(path.delimiter) };
@@ -64,7 +78,8 @@ function fixture(t, actions, { status = 'READY', route = 'STANDARD', prefix = 'a
       }
     }
   }
-  return { root, read, write, exists, run, calls: () => exists('calls.jsonl')
+  const launch = (...args) => spawn(process.execPath, [cli, ...args], { cwd: root, env, windowsHide: true });
+  return { root, read, write, exists, run, launch, calls: () => exists('calls.jsonl')
     ? read('calls.jsonl').trim().split('\n').map(line => JSON.parse(line)) : [] };
 }
 
@@ -90,7 +105,69 @@ test('happy path writes two logs, metrics and the refreshed index', t => {
   const directory = '.ai/.runs/' + id;
   const logs = fs.readdirSync(path.join(f.root, directory));
   assert.equal(logs.length, 2);
-  for (const name of logs) assert.match(f.read(directory + '/' + name), /stdout[\s\S]*stderr/);
+  for (const name of logs) {
+    const log = f.read(directory + '/' + name);
+    assert.match(log, /stdout/);
+    assert.match(log, /stderr/);
+  }
+});
+
+test('live activity, checkpoint, heartbeat, state, and byte-preserving logs', { timeout: 40_000 }, async t => {
+  const payload = Buffer.concat([
+    Buffer.from('{"type":"item.started","item":{"type":"command_execution","command":"npm test"}}\r\n' +
+      '{"type":"item.completed","item":{"type":"agent_message","text":"Café"}}\n' +
+      '{"type":"unknown","status":"DONE"}\n' + 'invalid JSON: '),
+    Buffer.from([0xff, 0x0a]),
+  ]);
+  const f = fixture(t, [{ ...execute, note: '- Created result.txt', bytes: payload.toString('base64'), sleep: 26_000 }, review]);
+  const dir = '.ai/.runs/' + id;
+  const current = dir + '/current.json';
+  const proc = f.launch('run', id);
+  t.after(() => { if (proc.exitCode === null) proc.kill(); });
+  const closed = once(proc, 'close');
+  let stdout = '';
+  let stderr = '';
+  proc.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
+  proc.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+  for (let i = 0; i < 100 && !stdout.includes('checkpoint:'); i++) await delay(50);
+  assert.match(stdout, /checkpoint: Created result.txt/);
+  const activity = JSON.parse(f.read(current));
+  assert.equal(activity.agent, 'codex');
+  assert.equal(activity.step, 'EXECUTE');
+  assert.equal(activity.pid, proc.pid);
+  assert.ok(Number.isFinite(Date.parse(activity.lastActivityAt)));
+  assert.match(f.run('status').stdout, /RUNNING: ATB-0003 codex EXECUTE \d+s/);
+  const [code] = await closed;
+  assert.equal(code, 0, stderr);
+  assert.match(stdout, /EXECUTE ATB-0003.*npm test/);
+  assert.match(stdout, /Café/);
+  assert.match(stdout, /codex EXECUTE ATB-0003 still working.*last: Created result.txt/);
+  assert.doesNotMatch(stdout, /invalid JSON|type.*unknown/);
+  assert.equal(f.exists(current), false);
+  assert.doesNotMatch(f.run('status').stdout, /RUNNING:/);
+  const log = fs.readdirSync(path.join(f.root, dir)).find(name => name.endsWith('execute-codex.log'));
+  assert.deepEqual(fs.readFileSync(path.join(f.root, dir, log)), payload);
+});
+
+test('quiet suppresses activity and checkpoints while keeping step results and dirty-tree hint', t => {
+  const event = '{"type":"item.completed","item":{"type":"agent_message","text":"Progress message"}}';
+  const f = fixture(t, [{ ...execute, bytes: Buffer.from(event).toString('base64'), note: '- Created result.txt' }, review]);
+  const git = spawnSync('git', ['init', '-q'], { cwd: f.root, encoding: 'utf8' });
+  assert.equal(git.status, 0, git.stderr);
+  const result = f.run('run', id, '--quiet');
+  verify(result, 0);
+  assert.match(result.stdout, /codex EXECUTE ATB-0003 -> TESTED/);
+  assert.match(result.stdout, /Changes are uncommitted — review with git status \/ git diff, then commit\./);
+  assert.doesNotMatch(result.stdout, /Progress message|checkpoint:|still working/);
+});
+
+test('invalid review configuration fails before spawning or writing a run', t => {
+  const f = fixture(t, [execute], { auto: { reviewCommands: ['npm test; echo unexpected'] } });
+  const result = f.run('run', id);
+  verify(result, 1);
+  assert.match(result.stderr, /auto.reviewCommands/);
+  assert.equal(f.exists('.ai/.runs'), false);
+  assert.deepEqual(f.calls(), []);
 });
 
 test('one fix round supports swapped roles', t => {
@@ -126,6 +203,15 @@ test('agent failure adds a checkpoint note and releases its own active_agent', t
   assert.equal(f.exists('.ai/.atb-lock'), false);
 });
 
+test('a successful agent exit drains logs without waiting for a descendant holding stdout', t => {
+  const f = fixture(t, [{ ...execute, holdOutput: true }, review]);
+  verify(f.run('run', id, '--timeout', '0.05'), 0);
+  assert.equal(f.calls().length, 2);
+  const directory = '.ai/.runs/' + id;
+  const log = fs.readdirSync(path.join(f.root, directory)).find(name => name.endsWith('execute-codex.log'));
+  assert.match(f.read(directory + '/' + log), /codex EXECUTE stdout/);
+});
+
 test('an unchanged status stops the loop', t => {
   const f = fixture(t, [{ step: 'EXECUTE' }]);
   verify(f.run('run', id), 4);
@@ -133,10 +219,17 @@ test('an unchanged status stops the loop', t => {
   assert.equal(f.calls().length, 1);
 });
 
-test('timeout ends the child and records a resume note', t => {
-  const f = fixture(t, [{ step: 'EXECUTE', sleep: 30_000 }]);
-  verify(f.run('run', id, '--timeout', '0.02'), 4);
+test('timeout records a resume note and releases the lock when tree exit is confirmed', t => {
+  const f = fixture(t, [{ step: 'EXECUTE', sleep: 8_000 }]);
+  const result = f.run('run', id, '--timeout', '0.02');
+  verify(result, 4);
   assert.match(f.read(task), /auto-run stopped at EXECUTE: timeout/);
+  assert.equal(f.exists('.ai/.runs/' + id + '/current.json'), false);
+  if (windows && result.stderr.includes('could not confirm agent tree stopped')) {
+    assert.equal(f.exists('.ai/.atb-lock'), true);
+    assert.match(f.read(task), /could not confirm agent tree stopped, lock retained/);
+    return;
+  }
   assert.equal(f.exists('.ai/.atb-lock'), false);
   assert.throws(() => process.kill(f.calls()[0].pid, 0), { code: 'ESRCH' });
 });

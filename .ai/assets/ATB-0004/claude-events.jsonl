@@ -1,0 +1,2 @@
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Checking the project."},{"type":"tool_use","id":"toolu_test_1","name":"Read","input":{"file_path":"src/app.js"}},{"type":"tool_use","id":"toolu_test_2","name":"Bash","input":{"command":"npm test"}}]}}
+{"type":"result","subtype":"success","result":"OK"}

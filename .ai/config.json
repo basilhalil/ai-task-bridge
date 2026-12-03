@@ -1,5 +1,8 @@
 {
   "version": "2.1.0",
   "prefix": "ATB",
-  "userLanguage": "ar"
+  "userLanguage": "ar",
+  "auto": {
+    "reviewCommands": ["npm test", "node bin/atb.js doctor --budget"]
+  }
 }

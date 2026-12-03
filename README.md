@@ -16,6 +16,8 @@ For [optional auto-run](docs/auto-run.md), say `PLAN+RUN: <feature>` or run `npx
 
 Auto-run requires a Git repository, signed-in Codex CLI and Claude Code installations, and a regular terminal outside the Codex app.
 
+Auto-run streams activity, checkpoint updates, and heartbeats. Use `--quiet` for step results only.
+
 On Windows, if PowerShell's execution policy blocks `npx`, use `npx.cmd ai-task-bridge init`.
 
 The npm command becomes available after release. From a source checkout, use `node /path/to/ai-task-bridge/bin/atb.js init --dir /path/to/project`.

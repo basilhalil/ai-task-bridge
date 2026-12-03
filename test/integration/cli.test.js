@@ -50,6 +50,7 @@ test('2: existing AGENTS instructions and backup', t => {
   const f = fixture(t);
   const original = 'Existing instructions  \nSecond line';
   f.write('AGENTS.md', original);
+  assert.doesNotMatch(ok(f.run('init', '--dry-run')), /Backup ->/);
   ok(f.run('init', '--yes'));
   assert.ok(f.read('AGENTS.md').startsWith(original + '\n\n'));
   assert.deepEqual(f.backups('AGENTS.md'), [original]);
@@ -202,6 +203,15 @@ test('9: no TTY requires confirmation before any writes', t => {
   assert.equal(result.status, 2);
   assert.match(result.stdout, /create/);
   assert.deepEqual(f.files(), []);
+});
+
+test('init explains the fallback for a folder without Latin letters', t => {
+  const f = fixture(t);
+  const folder = path.join(f.root, 'مشروع');
+  fs.mkdirSync(folder);
+  assert.match(ok(f.run('init', '--dir', folder, '--dry-run')), /Prefix ATB was used because the folder name has no Latin letters/);
+  assert.doesNotMatch(ok(f.run('init', '--dir', folder, '--prefix', 'AR', '--yes')), /Prefix ATB was used/);
+  assert.equal(JSON.parse(f.read('مشروع/.ai/config.json')).prefix, 'AR');
 });
 
 test('doctor and status report actual task metadata and masked secrets', t => {

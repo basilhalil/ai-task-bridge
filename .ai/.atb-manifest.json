@@ -2,8 +2,8 @@
   "version": "2.2.0",
   "files": {
     ".ai/PROTOCOL.md": "526d17c72fa70ec7bbdabded11d2c3fce43f365ac890037e71ff431ef908027b",
-    ".ai/protocol/plan.md": "98a71336aa03a3b690a7d832734b1a814bcbf9eb6da8ede48c2ce7385546d001",
-    ".ai/protocol/execute.md": "acc47ae0d539a2f04789cec2fe8468396332e3efd5a9e6faaafa84154a3692bf",
+    ".ai/protocol/plan.md": "71a7b8f8853acb5e3ef4fb0a5937e96dd3ccb9c955cba9ffba7187df66aea3b5",
+    ".ai/protocol/execute.md": "7d57d5667ea34c2fdcdfd01e9834daa15feb058547c1649ae2e960b376a3011f",
     ".ai/protocol/review.md": "7a9b0e3953a62e84ea5a96d652cad6183f552e5d67fca8f3d5150e2522100c6d",
     ".ai/TASK_TEMPLATE.md": "540ddb8adac517b22aa5bf03a661c5d17c9de4b01c89528179a404a038154604"
   }

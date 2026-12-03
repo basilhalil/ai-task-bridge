@@ -7,6 +7,7 @@ import { agentCommand, autoConfig, criticalApproval, findAgent, invocation, vali
 import { read, safePath } from './files.js';
 import { parseFrontmatter, routes, statuses } from './frontmatter.js';
 import { checkpoint, recordRun } from './run-records.js';
+import { watchProgress } from './run-progress.js';
 
 const windows = process.platform === 'win32';
 
@@ -60,32 +61,63 @@ function killTree(child) {
   }
 }
 
-async function runAgent(root, command, executable, logFile, timeout, signal) {
+async function runAgent(root, command, executable, logFile, timeout, signal, file, display) {
   const launch = invocation(executable, command.args);
   const log = safePath(root, logFile);
   fs.mkdirSync(path.dirname(log), { recursive: true, mode: 0o700 });
   const fd = fs.openSync(log, 'wx', 0o600);
+  let progress;
   try {
     if (signal.aborted) return { reason: 'interrupted by ' + signal.reason, treeUnconfirmed: false };
+    progress = watchProgress(root, file, display);
     return await new Promise(resolve => {
       const child = spawn(launch.executable, launch.args, {
         cwd: root, windowsHide: true, windowsVerbatimArguments: launch.windowsVerbatimArguments,
-        detached: !windows, stdio: ['pipe', fd, fd],
+        detached: !windows, stdio: ['pipe', 'pipe', 'pipe'],
       });
       let failure;
       let treeUnconfirmed = false;
+      let drainTimer;
       const stop = reason => {
         if (failure) return;
         failure = reason;
+        if (drainTimer) return;
         treeUnconfirmed = !killTree(child);
-        if (treeUnconfirmed) failure += '; could not confirm agent tree stopped, lock retained';
+        if (treeUnconfirmed) {
+          failure += '; could not confirm agent tree stopped, lock retained';
+          // Surviving descendants may still hold the agent's pipe handles open.
+          child.stdout.destroy();
+          child.stderr.destroy();
+        }
       };
       const interrupt = () => stop('interrupted by ' + signal.reason);
+      const writeLog = chunk => {
+        try {
+          let offset = 0;
+          while (offset < chunk.length) offset += fs.writeSync(fd, chunk, offset, chunk.length - offset);
+        } catch {
+          stop('could not write agent log');
+        }
+      };
+      child.stdout.on('data', chunk => {
+        writeLog(chunk);
+        progress.feed(chunk);
+      });
+      child.stderr.on('data', writeLog);
       const timer = setTimeout(() => stop('timeout'), timeout);
+      child.once('exit', () => {
+        clearTimeout(timer);
+        // Let buffered output drain, even if a descendant keeps the pipes open.
+        drainTimer = setTimeout(() => {
+          child.stdout.destroy();
+          child.stderr.destroy();
+        }, 2000);
+      });
       signal.addEventListener('abort', interrupt, { once: true });
       child.once('error', error => { failure ??= 'spawn failed (' + (error.code ?? 'unknown error') + ')'; });
       child.once('close', (code, childSignal) => {
         clearTimeout(timer);
+        clearTimeout(drainTimer);
         signal.removeEventListener('abort', interrupt);
         resolve({ reason: failure ?? (code === 0 ? undefined : 'agent exited with ' + (childSignal ?? code)), treeUnconfirmed });
       });
@@ -96,6 +128,7 @@ async function runAgent(root, command, executable, logFile, timeout, signal) {
       if (signal.aborted) interrupt();
     });
   } finally {
+    progress?.finish();
     fs.closeSync(fd);
   }
 }
@@ -112,7 +145,7 @@ function printPreview(id, decision, settings, token) {
     const agent = step === 'REVIEW' ? settings.reviewer : settings.implementer;
     const executable = findAgent(agent);
     const stem = fileStem(id, token, step, agent, index + 1);
-    const command = agentCommand(agent, step, id, stem + '.last.md');
+    const command = agentCommand(agent, step, id, stem + '.last.md', settings.reviewCommands);
     const launch = executable ? invocation(executable, command.args) : { executable: agent, args: command.args };
     console.log((index ? 'If needed: ' : '') + JSON.stringify([launch.executable, ...launch.args]) + ' > ' + stem + '.log');
     console.log('stdin:\n' + command.prompt.trimEnd());
@@ -182,11 +215,12 @@ export async function runTask(root, id, flags) {
       steps++;
       if (step === 'FIX') fixes++;
       const stem = fileStem(id, token, step, agent, steps);
-      const command = agentCommand(agent, step, id, stem + '.last.md');
+      const command = agentCommand(agent, step, id, stem + '.last.md', settings.reviewCommands);
       safePath(root, stem + '.last.md');
       const stepStart = performance.now();
       try {
-        const result = await runAgent(root, command, executable, stem + '.log', settings.stepTimeoutMinutes * 60_000, cancel.signal);
+        const result = await runAgent(root, command, executable, stem + '.log',
+          settings.stepTimeoutMinutes * 60_000, cancel.signal, file, { id, agent, step, quiet: flags.quiet });
         reason = result.reason;
         treeUnconfirmed = result.treeUnconfirmed;
       } catch (error) {
@@ -233,6 +267,12 @@ export async function runTask(root, id, flags) {
       note: reason ? 'auto-run stopped at ' + (decision.step ?? 'start') + ': ' + reason.replace(/[\r\n]+/g, ' ') +
         '; resume with ' + resume : undefined,
       restoreStatus, lastAgent: reason && !treeUnconfirmed ? lastAgent : undefined });
+    const git = spawnSync('git', ['--no-optional-locks', 'status', '--porcelain'], {
+      cwd: root, encoding: 'utf8', windowsHide: true, timeout: 5000,
+    });
+    if (git.status === 0 && git.stdout.trim()) {
+      console.log('Changes are uncommitted — review with git status / git diff, then commit.');
+    }
     return code;
   } finally {
     process.removeListener('SIGINT', interrupt);

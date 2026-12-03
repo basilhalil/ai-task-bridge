@@ -1,6 +1,28 @@
 import fs from 'node:fs';
 import { parseFrontmatter, routes, statuses } from './frontmatter.js';
 import { read, safePath } from './files.js';
+import { elapsedTime } from './progress.js';
+
+export function runningSteps(root, records) {
+  return records.flatMap(({ task: { id } }) => {
+    try {
+      const data = read(root, '.ai/.runs/' + id + '/current.json');
+      if (!data) return [];
+      const { pid, startedAt, agent, step } = JSON.parse(data);
+      const started = Date.parse(startedAt);
+      if (!Number.isInteger(pid) || pid < 1 || !Number.isFinite(started) ||
+          !['codex', 'claude'].includes(agent) || !['EXECUTE', 'FIX', 'REVIEW'].includes(step)) return [];
+      try {
+        process.kill(pid, 0);
+      } catch (error) {
+        if (error.code !== 'EPERM') return [];
+      }
+      return ['RUNNING: ' + [id, agent, step, elapsedTime(Date.now() - started)].join(' ')];
+    } catch {
+      return [];
+    }
+  });
+}
 
 const escapeCell = value => (value || '-').replaceAll('\\', '\\\\').replaceAll('|', '\\|').replace(/[\r\n]+/g, ' ');
 
