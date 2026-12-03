@@ -1,6 +1,6 @@
 # Auto-run
 
-Install the official Codex and Claude Code CLIs and sign in to each. Use a Git checkout you trust with AI Task Bridge installed. From the project root:
+Install the official Codex and Claude Code CLIs and sign in to each. Use a Git checkout you trust with AI Task Bridge installed. Open a regular terminal such as Windows PowerShell outside the Codex app sandbox, and run these commands from the project root.
 
 ```sh
 atb run ATB-0004 --dry-run

@@ -12,6 +12,12 @@ A shared Markdown workflow for planning with Claude Code and implementing with C
 2. In Claude Code, say `PLAN: <feature>`. For the first task, ask Claude to fill `.ai/PROJECT.md` from the repository.
 3. In Codex, say `EXECUTE <task ID>` using the ID Claude gave you.
 
+For [optional auto-run](docs/auto-run.md), say `PLAN+RUN: <feature>` or run `npx ai-task-bridge run <ID>` for an existing task.
+
+Auto-run requires a Git repository, signed-in Codex CLI and Claude Code installations, and a regular terminal outside the Codex app.
+
+On Windows, if PowerShell's execution policy blocks `npx`, use `npx.cmd ai-task-bridge init`.
+
 The npm command becomes available after release. From a source checkout, use `node /path/to/ai-task-bridge/bin/atb.js init --dir /path/to/project`.
 
 ## Commands
@@ -24,9 +30,5 @@ The npm command becomes available after release. From a source checkout, use `no
 | `atb status --write` | Regenerate the task index. Omit `--write` to preview it. |
 
 Use `--dry-run` to preview installs and updates. Non-interactive writes require `--yes`. The CLI runs locally with zero runtime dependencies.
-
-## Auto-run (optional)
-
-With Codex and Claude Code installed and signed in, preview an existing task with `atb run ATB-0004 --dry-run`, then run `atb run ATB-0004`. The command hands off from implementation to review and follows up on requested fixes. See the [auto-run guide](docs/auto-run.md).
 
 See the [quickstart and FAQ](docs/quickstart.md), [protocol](docs/protocol.md), or [v2.0 migration](docs/migration.md).
