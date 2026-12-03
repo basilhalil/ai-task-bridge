@@ -6,6 +6,7 @@ import { diagnose } from './doctor.js';
 import { read, target, template, version } from './files.js';
 import { buildPlan } from './plan.js';
 import { derivePrefix, validLanguage, validPrefix } from './prefix.js';
+import { runTask } from './run.js';
 import { collectTasks, formatIndex } from './status.js';
 import { gitWarnings, printDiagnostics } from './term.js';
 
@@ -14,6 +15,7 @@ const help = 'AI Task Bridge ' + version + '\n\n' +
   '  atb update [--dry-run] [--yes]\n' +
   '  atb doctor [--budget]\n' +
   '  atb status [--write]\n' +
+  '  atb run <ID> [--dry-run] [--implementer AGENT] [--reviewer AGENT] [--max-fix-rounds N] [--timeout MINUTES]\n' +
   '  atb --version | help';
 const writeOptions = { 'dry-run': { type: 'boolean' }, yes: { type: 'boolean' } };
 const options = {
@@ -21,6 +23,8 @@ const options = {
   update: writeOptions,
   doctor: { budget: { type: 'boolean' } },
   status: { write: { type: 'boolean' } },
+  run: { 'dry-run': { type: 'boolean' }, implementer: { type: 'string' }, reviewer: { type: 'string' },
+    'max-fix-rounds': { type: 'string' }, timeout: { type: 'string' } },
 };
 
 export async function main([command = 'help', ...args]) {
@@ -29,8 +33,12 @@ export async function main([command = 'help', ...args]) {
     return 0;
   }
   if (!Object.hasOwn(options, command)) throw new Error('Unknown command. Run atb help.');
-  const { values } = parseArgs({ args, options: options[command] });
+  const { values, positionals } = parseArgs({ args, options: options[command], allowPositionals: command === 'run' });
   const root = target(values.dir ?? process.cwd());
+  if (command === 'run') {
+    if (positionals.length !== 1) throw new Error('Usage: atb run <ID>');
+    return runTask(root, positionals[0], values);
+  }
   if (command === 'doctor') {
     const { errors, warnings, bytes } = diagnose(root, values.budget);
     printDiagnostics(errors, 'Error', process.stderr);

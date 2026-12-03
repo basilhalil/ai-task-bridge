@@ -19,9 +19,7 @@ export function backupFolder() {
   return '.ai/.backup/' + new Date().toISOString().replace(/[:.-]/g, '') + '-' + randomUUID().slice(0, 8);
 }
 
-export function apply(root, actions, backup) {
-  const changes = actions.filter(action => action.after !== undefined);
-  if (!changes.length) return;
+export function acquireLock(root) {
   const lock = safePath(root, '.ai/.atb-lock');
   fs.mkdirSync(path.dirname(lock), { recursive: true });
   let lockHandle;
@@ -31,9 +29,31 @@ export function apply(root, actions, backup) {
     if (error.code !== 'EEXIST') throw error;
     throw new Error('Another atb run may be in progress. If no atb process is running, delete .ai/.atb-lock and retry.');
   }
-  const written = [];
   try {
     fs.writeFileSync(lockHandle, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }) + '\n');
+  } catch (error) {
+    fs.closeSync(lockHandle);
+    fs.unlinkSync(lock);
+    throw error;
+  }
+  const identity = fs.fstatSync(lockHandle);
+  return {
+    root,
+    release() {
+      fs.closeSync(lockHandle);
+      const current = fs.lstatSync(lock, { throwIfNoEntry: false });
+      if (current?.ino === identity.ino && current.dev === identity.dev) fs.unlinkSync(lock);
+    },
+  };
+}
+
+export function apply(root, actions, backup, heldLock) {
+  const changes = actions.filter(action => action.after !== undefined);
+  if (!changes.length) return;
+  if (heldLock && heldLock.root !== root) throw new Error('Lock belongs to another project');
+  const lock = heldLock ?? acquireLock(root);
+  const written = [];
+  try {
     for (const action of changes) {
       const current = read(root, action.file);
       if (current === undefined ? action.before !== undefined : !action.before?.equals(current)) {
@@ -65,7 +85,6 @@ export function apply(root, actions, backup) {
     if (failures.length) throw new Error(error.message + '; rollback failed for ' + failures.join(', ') + '; see ' + backup);
     throw error;
   } finally {
-    fs.closeSync(lockHandle);
-    fs.unlinkSync(lock);
+    if (!heldLock) lock.release();
   }
 }
