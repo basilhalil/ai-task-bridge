@@ -1,71 +1,40 @@
+---
+id: <ID>
+title: <Title>
+route: STANDARD
+status: PLANNING
+planner: Claude
+implementer: Codex
+reviewer: none
+active_agent: none
+branch: none
+base_commit: none
+created: YYYY-MM-DD
+updated: YYYY-MM-DD
+---
 # <ID> — <Title>
 
-| Field | Value |
-|---|---|
-| Task ID | <ID> |
-| Title | |
-| Route | FAST / STANDARD / DESIGN / CRITICAL |
-| Status | PLANNING / READY / IN_PROGRESS / BLOCKED / TESTED / CHANGES_REQUESTED / DONE |
-| Planner | |
-| Implementer | |
-| Reviewer | |
-| Active Agent | none |
-| Git Branch | |
-| Base Commit | |
-| Created | YYYY-MM-DD |
-
 ## Objective
-
-## User Requirements
-
-## Scope
-
+## Requirements & Scope
 ## Out of Scope
-
-## Technical Decisions
-
-## Creative Decisions
-<!-- DESIGN: colors, typography, spacing, components, motion, responsiveness, states, RTL/LTR -->
-
-## Implementation Plan
+## Decisions
+<!-- technical + creative; record deviations here -->
+## Plan
 1.
-
-## Relevant Files
-
-## Design Assets
-<!-- .ai/assets/<ID>/... -->
-
+## Relevant Files & Assets
 ## Acceptance Criteria
 - [ ]
-
 ## Required Tests
 - [ ]
-
-## Security Risks
-
-## Implementation Progress
-
-## Modified Files
-
-## Test Results
-<!-- Only tests actually executed: command, date, result -->
-
-## Review Findings
-<!-- Severity · file:line · finding · status -->
-
-## Blockers
-
 ## Checkpoint
-- **Updated:** YYYY-MM-DD HH:MM by <agent>
-- **Completed work:**
-- **Modified files:**
-- **Current branch / HEAD:**
-- **Uncommitted changes:**
-- **Tests actually executed:**
-- **Test results:**
-- **Remaining work:**
-- **Blockers:**
+- Updated: <time> by <agent>
+- Done:
+- Files:
+- Branch/HEAD:
+- Uncommitted:
+- Tests run → results:
+- Remaining:
+- Blockers:
+- Next step:
 
-## Exact Next Step
-
-## Final Result
+<!-- Optional — delete if unused: ## Security Risks · ## Review Findings · ## Final Result -->

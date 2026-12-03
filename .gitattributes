@@ -1,0 +1,6 @@
+* text=auto
+/templates/** text eol=lf
+/.ai/PROTOCOL.md text eol=lf
+/.ai/TASK_TEMPLATE.md text eol=lf
+/.ai/protocol/** text eol=lf
+/bin/** text eol=lf

@@ -1,0 +1,4 @@
+node_modules/
+*.tgz
+.ai/.backup/
+*.atb-new

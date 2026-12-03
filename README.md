@@ -1,0 +1,26 @@
+# AI Task Bridge
+
+A shared Markdown workflow for planning with Claude Code and implementing with Codex. Each task has a plan, status, and checkpoint in `.ai/` so either assistant can pick up where the other stopped.
+
+[العربية](README.ar.md)
+
+## Quickstart
+
+1. With Node.js 22 or newer, run `npx ai-task-bridge init` from your project. Review the plan and confirm.
+2. In Claude Code, say `PLAN: <feature>`. For the first task, ask Claude to fill `.ai/PROJECT.md` from the repository.
+3. In Codex, say `EXECUTE <task ID>` using the ID Claude gave you.
+
+The npm command becomes available after release. From a source checkout, use `node /path/to/ai-task-bridge/bin/atb.js init --dir /path/to/project`.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `atb init` | Install. Use `--dir`, `--prefix` or `--lang` to customize it. |
+| `atb update` | Update managed blocks and unchanged protocol files. |
+| `atb doctor --budget` | Validate installation, task metadata and the 8 KiB context budget. |
+| `atb status --write` | Regenerate the task index. Omit `--write` to preview it. |
+
+Use `--dry-run` to preview installs and updates. Non-interactive writes require `--yes`. The CLI runs locally with zero runtime dependencies.
+
+See the [quickstart and FAQ](docs/quickstart.md), [protocol](docs/protocol.md), or [v2.0 migration](docs/migration.md).

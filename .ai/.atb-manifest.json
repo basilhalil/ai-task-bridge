@@ -1,0 +1,10 @@
+{
+  "version": "2.1.0",
+  "files": {
+    ".ai/PROTOCOL.md": "d2d57fb05cfb1c549f84a388c5fcbac022622c4ed1e82524114645758dfa3d49",
+    ".ai/protocol/plan.md": "64310191eca919a905e499b8f5f4451f60d3abfb11d300d8f7c1325132ea8902",
+    ".ai/protocol/execute.md": "acc47ae0d539a2f04789cec2fe8468396332e3efd5a9e6faaafa84154a3692bf",
+    ".ai/protocol/review.md": "7a9b0e3953a62e84ea5a96d652cad6183f552e5d67fca8f3d5150e2522100c6d",
+    ".ai/TASK_TEMPLATE.md": "540ddb8adac517b22aa5bf03a661c5d17c9de4b01c89528179a404a038154604"
+  }
+}

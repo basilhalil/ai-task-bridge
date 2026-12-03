@@ -1,7 +1,5 @@
 # Tasks Index
 
-One line per task. Details live in `.ai/tasks/<ID>.md`.
-
 | ID | Title | Route | Status | Planner | Implementer | Updated |
-|---|---|---|---|---|---|---|
-| ATB-0001 | Build ai-task-bridge v2.1.0 (protocol + installer CLI + tests + docs) | STANDARD | READY | Claude | Codex | 2026-12-03 |
+| --- | --- | --- | --- | --- | --- | --- |
+| ATB-0001 | Build ai-task-bridge v2.1.0 (protocol v2.1 templates + safe installer CLI + tests + docs + release prep) | STANDARD | DONE | Claude | Codex | 2026-12-03 |
