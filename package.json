@@ -4,6 +4,14 @@
   "description": "Shared task workflow for Claude Code and Codex",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/basilhalil/ai-task-bridge.git"
+  },
+  "homepage": "https://github.com/basilhalil/ai-task-bridge#readme",
+  "bugs": {
+    "url": "https://github.com/basilhalil/ai-task-bridge/issues"
+  },
   "bin": {
     "ai-task-bridge": "bin/atb.js",
     "atb": "bin/atb.js"

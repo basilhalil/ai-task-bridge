@@ -1,5 +1,7 @@
 # AI Task Bridge
 
+[![CI](https://github.com/basilhalil/ai-task-bridge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/basilhalil/ai-task-bridge/actions/workflows/ci.yml)
+
 A shared Markdown workflow for planning with Claude Code and implementing with Codex. Each task has a plan, status, and checkpoint in `.ai/` so either assistant can pick up where the other stopped.
 
 [العربية](README.ar.md)

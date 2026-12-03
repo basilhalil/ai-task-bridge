@@ -1,5 +1,7 @@
 # جسر مهام الذكاء الاصطناعي
 
+[![حالة الاختبارات](https://github.com/basilhalil/ai-task-bridge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/basilhalil/ai-task-bridge/actions/workflows/ci.yml)
+
 سير عمل مشترك بملفات Markdown للتخطيط في Claude Code والتنفيذ في Codex. يحتفظ كل ملف مهمة بالخطة والحالة وآخر نقطة متابعة داخل `.ai/` كي يتمكن أي من المساعدين من استئناف العمل.
 
 [English](README.md)
