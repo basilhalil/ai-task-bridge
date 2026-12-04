@@ -14,6 +14,10 @@
 For PLAN+RUN / خطط وشغّل (once READY) or RUN / شغّل <ID>, Claude Code starts
 `npx ai-task-bridge run <ID>` as a background shell command itself. In the AI Task Bridge
 source repo use `node bin/atb.js run <ID>`. Never launch from inside the Codex app sandbox.
-On background completion or when asked, report progress from run output and
-`.ai/.runs/<ID>/current.json` when available. Verify the result with Git diff, tests,
-and a browser check for UI tasks.
+Keep the user informed while it runs; never go silent until completion:
+- Right after starting, tell the user where the live terminal output is (e.g. "View live output").
+- If your client can stream a background command's output (Claude Code: the Monitor tool),
+  watch the run and relay each step start/result, `checkpoint:` line and notable activity as a
+  short message in the user's language. Otherwise check `.ai/.runs/<ID>/current.json`
+  (`step`, `agent`, `lastActivity`) when the user writes and summarize it.
+- On completion report the result. Verify it with Git diff, tests, and a browser check for UI tasks.
