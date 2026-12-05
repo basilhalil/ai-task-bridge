@@ -12,6 +12,12 @@ A shared Markdown workflow for planning with Claude Code and implementing with C
 2. In Claude Code, say `PLAN: <feature>`. For the first task, ask Claude to fill `.ai/PROJECT.md` from the repository.
 3. In Codex, say `EXECUTE <task ID>` using the ID Claude gave you.
 
+Or let Claude Code do step 1. Paste this into a Claude Code session in your project:
+
+```text
+Install AI Task Bridge in this project. Run `npx ai-task-bridge init --dry-run` and show me the plan. After I confirm, run it again with `--yes`. Then run `npx ai-task-bridge doctor`, read `.ai/PROTOCOL.md`, and tell me you are ready.
+```
+
 For [optional auto-run](docs/auto-run.md), say `PLAN+RUN: <feature>` or run `npx ai-task-bridge run <ID>` for an existing task.
 
 Auto-run requires a Git repository, signed-in Codex CLI and Claude Code installations, and a regular terminal outside the Codex app.
